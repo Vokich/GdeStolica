@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f8fafc">
+  <meta name="description" content="Интерактивный гид по десяти необычным столицам мира.">
+  <title>Необычные столицы мира — Интерактивная карта</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <style>
+    :root {
+      --bg-page: #f8fafc;
+      --bg-map: #edf0f2;
+      --surface: #ffffff;
+      --surface-translucent: rgba(255, 255, 255, 0.90);
+      --ink-primary: #1e293b;
+      --ink-heading: #202d3d;
+      --ink-secondary: #626b78;
+      --ink-muted: #6a7280;
+      --accent: #f05a48;
+      --accent-text: #bf3929;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --accent-soft: #fa8979;
+      --accent-halo: rgba(240, 90, 72, 0.22);
+      --border: #e5e7eb;
+      --border-hover: #cbd5e1;
+      --leader: #d4d5d7;
+      --shadow-title: 0 12px 32px rgba(203, 213, 225, 0.42), 0 2px 6px rgba(148, 163, 184, 0.10);
+      --shadow-card: 0 10px 26px rgba(148, 163, 184, 0.28), 0 1px 4px rgba(98, 107, 120, 0.12);
+      --radius-card: 14px;
+      --radius-btn: 10px;
+      --radius-pill: 20px;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* App Shell */
+    .app-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      background-color: var(--bg-map);
+      overflow: hidden;
+    }
+
+    /* Interactive Map */
+    #map {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-map);
+      z-index: 1;
+      animation: mapSettle 900ms var(--ease-out) both;
+    }
+
+    @keyframes mapSettle {
+      from {
+        transform: scale(1.03);
+        opacity: 0.85;
+      }
+      to {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+
+    /* Minimalist Floating Header */
+    .app-header {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      z-index: 500;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+      padding: 14px 18px;
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-title);
+      border: 1px solid rgba(229, 231, 235, 0.7);
+      max-width: min(460px, calc(100vw - 32px));
+      animation: fadeSlideDown 500ms var(--ease-out) 200ms both;
+    }
+
+    @keyframes fadeSlideDown {
+      from {
+        opacity: 0;
+        transform: translateY(-8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background-color: var(--accent-soft);
+      flex-shrink: 0;
+      box-shadow: 0 0 0 4px rgba(250, 137, 121, 0.18);
+    }
+
+    .header-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .header-title {
+      font-size: 18px;
+      line-height: 24px;
+      font-weight: 600;
+      letter-spacing: -0.35px;
+      color: var(--ink-primary);
+    }
+
+    .header-subtitle {
+      font-size: 12.5px;
+      line-height: 18px;
+      font-weight: 400;
+      letter-spacing: -0.06px;
+      color: var(--ink-secondary);
+    }
+
+    /* Guided Tour Floating Bar */
+    .tour-bar {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 500;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-translucent);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      padding: 6px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-card);
+      animation: fadeSlideUp 500ms var(--ease-out) 350ms both;
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translate(-50%, 10px);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    }
+
+    .tour-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      line-height: 1;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease, transform 120ms ease;
+    }
+
+    .tour-btn:hover {
+      background: var(--surface);
+      border-color: var(--border-hover);
+    }
+
+    .tour-btn:active {
+      box-shadow: inset 0 0 0 2px var(--ink-secondary);
+    }
+
+    .tour-btn--primary {
+      background: var(--accent-text);
+      color: #ffffff;
+    }
+
+    .tour-btn--primary:hover {
+      background: #a93123;
+      border-color: transparent;
+    }
+
+    .tour-btn--icon {
+      padding: 0;
+      width: 36px;
+      justify-content: center;
+      color: var(--ink-secondary);
+    }
+
+    .tour-btn--icon:hover {
+      color: var(--ink-primary);
+    }
+
+    .tour-counter {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      padding: 0 10px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Slide-over Detail Panel */
+    .detail-panel {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      bottom: 16px;
+      width: 380px;
+      max-width: calc(100vw - 32px);
+      z-index: 600;
+      background: var(--surface);
+      border-radius: var(--radius-card);
+      border: 1px solid rgba(229, 231, 235, 0.85);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateX(calc(100% + 24px));
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 340ms var(--ease-out), opacity 240ms ease;
+    }
+
+    .detail-panel.open {
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .panel-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 18px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: -0.1px;
+      color: var(--ink-primary);
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: var(--radius-pill);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .panel-badge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .panel-close {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-secondary);
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .panel-close:hover {
+      background: var(--bg-page);
+      color: var(--ink-primary);
+    }
+
+    .panel-body {
+      min-height: 0;
+      overscroll-behavior: contain;
+      overflow-wrap: anywhere;
+      padding: 20px 20px 16px;
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel-country {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent-text);
+    }
+
+    .panel-capital {
+      font-size: 22px;
+      line-height: 28px;
+      font-weight: 600;
+      letter-spacing: -0.4px;
+      color: var(--ink-heading);
+      margin-top: -6px;
+    }
+
+    .panel-lead {
+      font-size: 14px;
+      line-height: 21px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      margin-top: -4px;
+    }
+
+    .panel-photos {
+      display: grid;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .capital-photo {
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg-page);
+    }
+
+    .capital-photo img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+    }
+
+    .capital-photo img[hidden] {
+      display: none;
+    }
+
+    .capital-photo figcaption {
+      padding: 8px 10px;
+      font-size: 11px;
+      line-height: 16px;
+      color: var(--ink-secondary);
+    }
+
+    .capital-photo a {
+      color: inherit;
+      text-underline-offset: 2px;
+    }
+
+    .panel-fact-box {
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .panel-fact-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+    }
+
+    .panel-fact {
+      font-size: 14.5px;
+      line-height: 22px;
+      font-weight: 400;
+      letter-spacing: -0.06px;
+      color: var(--ink-primary);
+    }
+
+    .panel-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-top: 2px;
+    }
+
+    .panel-coords {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      line-height: 18px;
+      color: var(--ink-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Linked cities for South Africa */
+    .linked-cities {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .linked-cities[hidden] {
+      display: none;
+    }
+
+    .linked-cities-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-muted);
+    }
+
+    .linked-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .city-chip {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 11px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+cursor: pointer;
+transition: border-color 150ms ease, background-color 150ms ease;
+}
+.city-chip:hover,
+.city-chip.active {
+border-color: var(--accent);
+background: rgba(240, 90, 72, 0.06);
+}
+.city-chip-dot {
+width: 6px;
+height: 6px;
+border-radius: 50%;
+background: var(--accent);
+}
+.panel-footer {
+padding: 14px 18px;
+border-top: 1px solid var(--border);
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 10px;
+background: var(--surface);
+}
+.panel-nav-btn {
+appearance: none;
+flex: 1;
+height: 38px;
+border-radius: var(--radius-btn);
+border: 1px solid var(--border);
+background: var(--surface);
+color: var(--ink-primary);
+font-family: var(--font-sans);
+font-size: 12.5px;
+font-weight: 500;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+gap: 6px;
+cursor: pointer;
+transition: border-color 150ms ease, background-color 150ms ease, transform 120ms ease;
+}
+.panel-nav-btn:hover {
+border-color: var(--border-hover);
+background: var(--bg-page);
+}
+.panel-nav-btn:active {
+box-shadow: inset 0 0 0 2px var(--ink-secondary);
+}
+/* Custom Map Markers */
+.capital-pin {
+position: absolute;
+background: transparent;
+border: 0;
+padding: 0;
+width: 28px;
+height: 28px;
+display: flex;
+align-items: center;
+justify-content: center;
+cursor: pointer;
+}
+.capital-pin-halo {
+position: absolute;
+inset: 0;
+border-radius: 50%;
+background: var(--accent-halo);
+transform: scale(0.75);
+opacity: 0;
+transition: transform 220ms var(--ease-out), opacity 220ms ease;
+}
+.capital-pin:hover .capital-pin-halo,
+.capital-pin.is-active .capital-pin-halo {
+opacity: 1;
+animation: pinPulse 1.8s ease-out 2;
+}
+@keyframes pinPulse {
+0% {
+transform: scale(0.85);
+opacity: 0.8;
+}
+70% {
+transform: scale(1.65);
+opacity: 0;
+}
+100% {
+transform: scale(1.65);
+opacity: 0;
+}
+}
+.capital-pin-disc {
+position: relative;
+width: 14px;
+height: 14px;
+border-radius: 50%;
+background: var(--accent);
+border: 2px solid #ffffff;
+box-shadow: 0 2px 6px rgba(30, 41, 59, 0.35);
+display: flex;
+align-items: center;
+justify-content: center;
+transition: transform 200ms var(--ease-out);
+}
+.capital-pin-core {
+width: 4px;
+height: 4px;
+border-radius: 50%;
+background: #ffffff;
+}
+.capital-pin:hover .capital-pin-disc,
+.capital-pin.is-active .capital-pin-disc {
+transform: scale(1.28);
+}
+/* MapLibre Tooltip & Controls Polish */
+.maplibregl-popup.capital-tooltip-popup {
+pointer-events: none;
+z-index: 450;
+}
+.maplibregl-popup.capital-tooltip-popup .maplibregl-popup-content {
+background: var(--surface);
+color: var(--ink-heading);
+border: 1px solid var(--border);
+border-radius: 8px;
+padding: 5px 10px;
+font-family: var(--font-sans);
+font-size: 12px;
+font-weight: 600;
+letter-spacing: -0.15px;
+box-shadow: var(--shadow-card);
+}
+.maplibregl-popup.capital-tooltip-popup .maplibregl-popup-tip {
+border-top-color: var(--surface);
+}
+.maplibregl-ctrl-bottom-left {
+margin-bottom: 14px !important;
+margin-left: 6px !important;
+}
+.maplibregl-ctrl-group {
+border: 1px solid var(--border) !important;
+border-radius: var(--radius-btn) !important;
+overflow: hidden;
+box-shadow: var(--shadow-card) !important;
+background: var(--surface) !important;
+}
+.maplibregl-ctrl-group button {
+width: 34px !important;
+height: 34px !important;
+background: var(--surface) !important;
+border-bottom-color: var(--border) !important;
+}
+.maplibregl-ctrl-group button:hover {
+background: var(--bg-page) !important;
+}
+.maplibregl-ctrl-attrib {
+font-family: var(--font-sans) !important;
+font-size: 10.5px !important;
+color: var(--ink-muted) !important;
+background: rgba(255, 255, 255, 0.88) !important;
+border: 1px solid var(--border);
+border-radius: 4px;
+padding: 2px 7px !important;
+margin: 0 6px 6px 0 !important;
+}
+button, summary, a { touch-action: manipulation; cursor: pointer; }
+:focus-visible { outline: 3px solid #1460b9; outline-offset: 2px; }
+.capital-pin[hidden] { display: none; }
+.capital-pin { border-radius: 50%; }
+.capital-pin.grouped .capital-pin-disc {
+  width: 28px;
+  height: 28px;
+  background: var(--accent-text);
+  color: white;
+  font: 600 14px var(--font-sans);
+}
+.capital-pin.grouped .capital-pin-core {
+  background: none;
+  width: auto;
+  height: auto;
+}
+.capital-pin:active .capital-pin-disc { transform: scale(1.35); }
+.panel-close:active, .city-chip:active { background: var(--border); }
+.panel-close, #btnReset { font-size: 22px; }
+.panel-top, .panel-footer, .panel-body > * { flex-shrink: 0; }
+.panel-body:focus-visible { outline-offset: -3px; }
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  box-sizing: border-box;
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0 !important;
+  border-radius: 12px;
+}
+.maplibregl-ctrl-attrib summary.maplibregl-ctrl-attrib-button {
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.maplibregl-ctrl-attrib summary:focus-visible { outline: 3px solid #1460b9; }
+.maplibregl-ctrl-attrib.maplibregl-compact[open] {
+  padding: 2px 26px 2px 8px !important;
+}
+
+@media (max-width: 1024px), (pointer: coarse), (max-height: 520px) {
+  .tour-btn, .panel-nav-btn, .panel-close, .city-chip, .capital-pin {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .capital-pin-halo { inset: 8px; }
+  .capital-pin-disc { width: 17px; height: 17px; }
+  .tour-btn, .panel-nav-btn, .city-chip { font-size: 14px; }
+  .panel-close { font-size: 26px; }
+  .panel-top { padding: 4px 8px 4px 16px; }
+  .panel-badge, .linked-cities-label, .panel-country { font-size: 13px; }
+  .panel-footer { padding: 10px 14px; }
+  .panel-body { padding: 14px 16px 18px; gap: 12px; }
+  .panel-capital { font-size: clamp(20px, 5.8vw, 24px); line-height: 1.2; }
+  .panel-lead, .panel-fact { font-size: 16px; line-height: 1.45; }
+  .panel-coords { font-size: 13px; line-height: 1.5; }
+  .capital-photo figcaption { font-size: 13px; line-height: 1.4; padding: 10px 12px 0; }
+  .capital-photo a { display: inline-flex; min-width: 44px; min-height: 44px; align-items: center; }
+  .maplibregl-ctrl-group button {
+    width: 44px !important;
+    height: 44px !important;
+  }
+  .maplibregl-ctrl-bottom-left {
+    margin-left: var(--safe-left) !important;
+    margin-bottom: var(--safe-bottom) !important;
+  }
+  .maplibregl-ctrl-bottom-right {
+    margin-right: var(--safe-right);
+    margin-bottom: var(--safe-bottom);
+    max-width: calc(100% - 72px - var(--safe-left) - var(--safe-right));
+  }
+  .maplibregl-ctrl-attrib.maplibregl-compact {
+    min-width: 44px;
+    min-height: 44px;
+    max-width: 100%;
+    font-size: 12px !important;
+    margin: 0 10px 10px 0 !important;
+  }
+  .maplibregl-ctrl-attrib.maplibregl-compact.maplibregl-compact-show {
+    padding: 6px 50px 6px 10px !important;
+  }
+  .maplibregl-ctrl-attrib-inner { line-height: 16px; color: var(--ink-primary); }
+  .maplibregl-ctrl-attrib.maplibregl-compact summary { width: 44px; height: 44px; }
+  .app-header {
+    top: calc(12px + var(--safe-top));
+    left: calc(12px + var(--safe-left));
+    padding: 12px 16px;
+  }
+  .tour-bar { bottom: calc(12px + var(--safe-bottom)); }
+}
+
+/* Leave the visible part of the map centred on the selected city. */
+@media (max-width: 1100px), (max-height: 520px) {
+  .app-shell { --side: clamp(284px, 44%, 380px); }
+  .has-panel .app-header, .has-panel .tour-bar { display: none; }
+  .has-panel #map { width: calc(100% - var(--side) - var(--safe-right)); }
+  .has-panel .maplibregl-ctrl-bottom-right { margin-right: 0; }
+  .detail-panel {
+    inset: 0 0 0 auto;
+    width: calc(var(--side) + var(--safe-right));
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) 0;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+/* On upright phones the title and tour occupy their own rows. */
+@media (max-width: 559px), (max-width: 840px) and (orientation: portrait) {
+  .app-shell {
+    --sheet: 57%;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    justify-content: space-evenly;
+  }
+  .app-shell:not(.has-panel) {
+    padding-block: var(--safe-top) var(--safe-bottom);
+  }
+  .app-header, .tour-bar {
+    position: static;
+    flex: none;
+    align-self: center;
+    background: var(--surface);
+    border: 0;
+    box-shadow: none;
+    transform: none;
+    animation: none;
+    width: min(100%, 540px);
+    max-width: none;
+  }
+  .app-header {
+    order: -1;
+    gap: 12px;
+    padding: clamp(12px, 2vh, 20px) 18px;
+  }
+  .brand-dot { width: 10px; height: 10px; }
+  .header-title { font-size: clamp(17px, 4.7vw, 20px); line-height: 1.3; }
+  .header-subtitle { font-size: 13px; line-height: 1.4; text-wrap: pretty; }
+  .tour-bar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr 44px;
+    gap: clamp(4px, 1.5vw, 10px);
+    padding: 12px clamp(8px, 3vw, 16px);
+  }
+  .tour-btn { justify-content: center; padding: 0 6px; border-radius: 12px; }
+  .tour-btn:not(.tour-btn--primary) { background: var(--bg-page); border-color: var(--border); }
+  .tour-counter { font-size: 13px; padding: 0 4px; }
+  .app-shell:not(.has-panel) #map {
+    flex: 1;
+    min-height: 0;
+    max-height: 149vw;
+  }
+  .app-shell .maplibregl-ctrl-bottom-left,
+  .app-shell .maplibregl-ctrl-bottom-right { margin-bottom: 0 !important; }
+  .app-shell:not(.has-panel) .maplibregl-ctrl-bottom-right { bottom: 0; }
+  .has-panel #map {
+    width: 100%;
+    height: calc(100% - var(--sheet) + 16px);
+    position: absolute;
+    top: 0;
+  }
+  .has-panel .maplibregl-ctrl-bottom-left,
+  .has-panel .maplibregl-ctrl-bottom-right { bottom: 16px; }
+  .detail-panel {
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    height: var(--sheet);
+    padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+    border-radius: 18px 18px 0 0;
+    transform: translateY(100%);
+  }
+  .detail-panel.open { transform: translateY(0); }
+  .panel-top { padding-block: 4px; }
+  .panel-body { padding-inline: clamp(14px, 4.5vw, 30px); }
+  .panel-footer { padding: 8px 12px; }
+}
+@media (max-height: 520px) {
+  .header-subtitle { display: none; }
+  .app-header { padding: 9px 14px; }
+  .header-title { font-size: 16px; line-height: 1.25; }
+  .panel-top, .panel-footer { padding-block: 3px; }
+  .panel-body { padding: 10px 14px 16px; }
+  .panel-capital { font-size: 20px; }
+  .panel-nav-btn { font-size: 13px; }
+}
+@media (min-width: 560px) and (max-width: 920px) and (orientation: landscape) {
+  .app-shell:not(.has-panel) .maplibregl-ctrl-bottom-right {
+    max-width: calc(50% - 166px - var(--safe-right));
+  }
+  .app-shell:not(.has-panel) .maplibregl-ctrl-attrib.maplibregl-compact.maplibregl-compact-show {
+    padding: 6px 8px 46px !important;
+  }
+  .app-shell:not(.has-panel) .maplibregl-ctrl-attrib-button { top: auto; bottom: 0; }
+}
+@media (min-width: 1101px) and (min-height: 521px) {
+  .has-panel .maplibregl-ctrl-bottom-right { right: 408px; bottom: 74px; }
+}
+@media (prefers-reduced-motion: reduce) {
+*, *::before, *::after {
+animation-duration: 0.01ms !important;
+animation-iteration-count: 1 !important;
+transition-duration: 0.01ms !important;
+}
+}
+</style>
+</head>
+<body>
+  <main class="app-shell">
+    <div id="map" role="application" aria-label="Интерактивная карта необычных столиц мира"></div>
+
+    <header class="app-header">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <div class="header-copy">
+        <h1 class="header-title">Необычные столицы мира</h1>
+        <p class="header-subtitle">Интерактивный гид по 10 городам, которые ломают привычное представление о том, какой должна быть столица</p>
+      </div>
+    </header>
+
+    <nav class="tour-bar" aria-label="Навигация по столицам">
+      <button class="tour-btn" id="btnPrev" type="button" aria-label="Предыдущая столица">Назад</button>
+      <span class="tour-counter" id="tourCounter" aria-live="polite">10 столиц</span>
+      <button class="tour-btn tour-btn--primary" id="btnNext" type="button">Далее</button>
+      <button class="tour-btn tour-btn--icon" id="btnReset" type="button" aria-label="Общий вид карты" title="Общий вид">↺</button>
+    </nav>
+
+    <aside class="detail-panel" id="detailPanel" aria-hidden="true" inert aria-label="Информация о столице">
+      <div class="panel-top">
+        <span class="panel-badge"><span class="panel-badge-dot"></span><span id="panelIndex">01 / 10</span></span>
+        <button class="panel-close" id="btnClosePanel" type="button" aria-label="Закрыть панель">×</button>
+      </div>
+
+      <div class="panel-body" tabindex="0" role="region" aria-labelledby="panelCapital">
+        <p class="panel-country" id="panelCountry">Палау</p>
+        <h2 class="panel-capital" id="panelCapital" aria-live="polite">Нгерулмуд</h2>
+        <p class="panel-lead" id="panelLead">Самая крошечная столица планеты — здесь живут всего около 390 человек</p>
+
+        <section class="linked-cities" id="linkedCitiesWrap" hidden>
+          <h3 class="linked-cities-label">Три столицы на карте (нажмите, чтобы приблизить):</h3>
+          <div class="linked-chips" id="linkedChips"></div>
+        </section>
+
+        <div class="panel-photos" id="panelPhotos"></div>
+
+        <section class="panel-fact-box">
+          <h3 class="panel-fact-label">В чём особенность</h3>
+          <p class="panel-fact" id="panelFact">В 2006 году власти Палау перенесли столицу из Корора на остров Бабелдаоб.</p>
+          <p class="panel-fact" id="panelDetails">Своих жителей в Нгерулмуде почти нет.</p>
+        </section>
+
+        <div class="panel-meta">
+          <p class="panel-coords" id="panelCoordsText">7.50° N, 134.62° E</p>
+          <p class="panel-coords" id="panelRegionText">Океания · Остров Бабелдаоб, архипелаг Палау</p>
+        </div>
+      </div>
+
+      <footer class="panel-footer">
+        <button class="panel-nav-btn" id="panelPrev" type="button">Предыдущая</button>
+        <button class="panel-nav-btn" id="panelNext" type="button">Следующая</button>
+      </footer>
+    </aside>
+  </main>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script>
+(function () {
+'use strict';
+const CAPITALS = [
+{
+id: 1,
+name: 'Нгерулмуд',
+country: 'Палау',
+lead: 'Самая крошечная столица планеты — здесь живут всего около 390 человек',
+fact: 'В 2006 году власти Палау перенесли столицу из оживлённого Корора на остров Бабелдаоб. Вместо привычных улиц, кафе и жилых кварталов здесь построили величественный правительственный комплекс с колоннами прямо посреди тропического леса.',
+details: 'Своих жителей в Нгерулмуде почти нет: утром сюда съезжаются чиновники из соседних поселений, а после конца рабочего дня столица буквально пустеет до следующего утра.',
+region: 'Океания · Остров Бабелдаоб, архипелаг Палау',
+coords: [7.5006, 134.6242],
+zoom: 5.5
+},
+{
+id: 2,
+name: 'Ла-Пас',
+country: 'Боливия',
+lead: 'Самая высокогорная столица мира — город на высоте 3640 метров',
+fact: 'По документам столицей Боливии считается тихий город Сукре, но вся реальная власть — президент, правительство и парламент — находится в Ла-Пасе. Город зажат в огромной горной чаше Андов у подножия заснеженного вулкана Ильимани.',
+details: 'Из-за крутых склонов и нехватки кислорода строить здесь обычное метро не стали. Вместо подземки по городу летают кабинки самой большой в мире сети городских канатных дорог.',
+region: 'Южная Америка · Анды, плато Альтиплано',
+coords: [-16.4897, -68.1193],
+zoom: 5.5
+},
+{
+id: 3,
+name: 'Улан-Батор',
+country: 'Монголия',
+lead: 'Самая холодная столица на Земле, где зимой привычны −40 °C',
+fact: 'Улан-Батор стоит в горной долине на высоте 1350 метров, куда почти не добирается тёплый океанский воздух. Среднегодовая температура здесь держится ниже нуля — это абсолютный рекорд среди всех столиц мира.',
+details: 'В городе живёт почти половина населения всей Монголии. При этом стеклянные небоскрёбы и бизнес-центры здесь соседствуют с огромными кварталами традиционных войлочных юрт.',
+region: 'Центральная Азия · Долина реки Туул',
+coords: [47.9184, 106.9177],
+zoom: 5.5
+},
+{
+id: 4,
+name: 'Бразилиа',
+country: 'Бразилия',
+lead: 'Город-самолёт, построенный в пустой саванне всего за 3,5 года',
+fact: 'В конце 1950-х Бразилия решила перенести столицу с побережья вглубь страны и возвела новый мегаполис с нуля за 41 месяц. Над проектом работали лучшие модернисты страны во главе с архитектором Оскаром Нимейером.',
+details: 'Если посмотреть на карту, кварталы Бразилиа складываются в силуэт самолёта или парящей птицы. Это первый город XX века, который признали памятником Всемирного наследия ЮНЕСКО.',
+region: 'Южная Америка · Бразильское плоскогорье',
+coords: [-15.7975, -47.8919],
+zoom: 5.5
+},
+{
+id: 5,
+name: 'Астана',
+country: 'Казахстан',
+lead: 'Абсолютный рекордсмен по переименованиям в новейшей истории',
+fact: 'Меньше чем за столетие город успел побывать Акмолинском, Целиноградом, Акмолой, Астаной, Нур-Султаном и снова Астаной. Столицей Казахстана он стал в конце 1997 года, сменив Алматы.',
+details: 'После переезда правительства посреди степи за пару десятилетий вырос футуристический город со зданиями от мировых звёзд архитектуры — Нормана Фостера и Кисё Курокавы.',
+region: 'Центральная Азия · Река Ишим, север Казахстана',
+coords: [51.1694, 71.4491],
+zoom: 5.5
+},
+{
+id: 6,
+name: 'Берн',
+country: 'Швейцария',
+lead: '«Федеральный город» страны, у которой по закону вообще нет столицы',
+fact: 'В швейцарских законах намеренно не прописана официальная столица, чтобы ни один из кантонов не чувствовал себя главнее других. Берн с 1848 года носит скромный статус «федерального города» — здесь просто заседают парламент и правительство.',
+details: 'Старый город в излучине реки Аре почти не изменился со Средних веков: по его улочкам можно часами гулять под шести­километровыми каменными галереями, не боясь дождя.',
+region: 'Западная Европа · Швейцарское плато, река Аре',
+coords: [46.9480, 7.4474],
+zoom: 6.5
+},
+{
+id: 7,
+name: 'Претория / Кейптаун / Блумфонтейн',
+country: 'ЮАР',
+lead: 'Единственная страна в мире, поделившая власть сразу между тремя столицами',
+fact: 'Когда в 1910 году объединялись бывшие колонии и бурские республики, ни один регион не хотел уступать статус главного города. В итоге ветви власти просто развезли по разным концам страны.',
+details: 'Президент и министры работают в Претории, парламент заседает на берегу океана в Кейптауне, а Верховный суд находится в самом центре страны — в Блумфонтейне.',
+region: 'Южная Африка · Три провинции ЮАР',
+coords: [-29.0852, 24.5],
+zoom: 4.5,
+subCities: [
+{ name: 'Претория', role: 'Исполнительная столица', coords: [-25.7479, 28.2293] },
+{ name: 'Кейптаун', role: 'Законодательная столица', coords: [-33.9249, 18.4241] },
+{ name: 'Блумфонтейн', role: 'Судебная столица', coords: [-29.0852, 26.1596] }
+]
+},
+{
+id: 8,
+name: 'Амстердам',
+country: 'Нидерланды',
+lead: 'Столица на бумаге, из которой сбежали и правительство, и парламент',
+fact: 'По конституции столицей Нидерландов считается Амстердам — здесь коронуют монархов и проводят главные государственные приёмы. Но вся реальная политика делается в 60 километрах южнее, в Гааге.',
+details: 'Именно в Гааге работают королевский двор, кабинет министров, парламент, Верховный суд и почти все иностранные посольства.',
+region: 'Западная Европа · Провинция Северная Голландия',
+coords: [52.3676, 4.9041],
+zoom: 6.5
+},
+{
+id: 9,
+name: 'Тхимпху',
+country: 'Бутан',
+lead: 'Единственная столица мира, где на дорогах нет ни одного светофора',
+fact: 'Власти Бутана принципиально отказались от светофоров, посчитав их слишком бездушными. На главном перекрёстке столицы движение регулирует полицейский в белых перчатках из резной деревянной будки.',
+details: 'В городе запрещены небоскрёбы и неоновые вывески, а каждый новый дом обязан соответствовать традиционному гималайскому стилю.',
+region: 'Южная Азия · Восточные Гималаи',
+coords: [27.4728, 89.6393],
+zoom: 6.5
+},
+{
+id: 10,
+name: 'Ямусукро',
+country: 'Кот-д’Ивуар',
+lead: 'Родная деревня президента, где построили самую большую церковь в мире',
+fact: 'В 1983 году первый президент страны перенёс столицу из шумного портового Абиджана в свой родной городок Ямусукро. Экономика и бизнес остались в Абиджане, а новая столица превратилась в тихий административный центр.',
+details: 'Главной достопримечательностью города стала гигантская базилика Нотр-Дам-де-ла-Пэ — точная копия собора Святого Петра в Ватикане, но ещё больше по площади.',
+region: 'Западная Африка · Центральная часть Кот-д’Ивуара',
+coords: [6.8276, -5.2893],
+zoom: 5.5
+}
+];
+const PHOTOS = {
+  "Нгерулмуд": {
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Ngerulmud_07.jpg/960px-Ngerulmud_07.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/b/b7/Ngerulmud_07.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Ngerulmud_07.jpg",
+    "alt": "Здание правительства Палау в Нгерулмуде",
+    "credit": "Zykasaa",
+    "license": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  "Ла-Пас": {
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/La_Paz_Skyline.jpg/960px-La_Paz_Skyline.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/a/a4/La_Paz_Skyline.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:La_Paz_Skyline.jpg",
+    "alt": "Ла-Пас и вершина Ильимани",
+    "credit": "EEJCC",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  "Улан-Батор": {
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/View_of_Ulaanbaatar_01.jpg/960px-View_of_Ulaanbaatar_01.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/0/08/View_of_Ulaanbaatar_01.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:View_of_Ulaanbaatar_01.jpg",
+    "alt": "Панорама Улан-Батора",
+    "credit": "Bernard Gagnon",
+    "license": ""
+  },
+  "Бразилиа": {
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Bras%C3%ADlia_vista_do_alto_%2823427566005%29.jpg/960px-Bras%C3%ADlia_vista_do_alto_%2823427566005%29.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/a/a5/Bras%C3%ADlia_vista_do_alto_%2823427566005%29.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Bras%C3%ADlia_vista_do_alto_%2823427566005%29.jpg",
+    "alt": "Эспланада министерств в Бразилиа с высоты",
+    "credit": "Ana Volpe / Agência Senado",
+    "license": "https://creativecommons.org/licenses/by/2.0/"
+  },
+  "Астана": {
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/View_from_Bayterek_tower.jpg/960px-View_from_Bayterek_tower.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/1/1d/View_from_Bayterek_tower.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:View_from_Bayterek_tower.jpg",
+    "alt": "Вид на Астану с башни «Байтерек»",
+    "credit": "Ken and Nyetta",
+    "license": "https://creativecommons.org/licenses/by/2.0/"
+  },
+  "Берн": {
+    "src": "https://upload.wikimedia.org/wikipedia/commons/7/75/Bern_luftaufnahme.png",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/7/75/Bern_luftaufnahme.png",
+    "source": "https://commons.wikimedia.org/wiki/File:Bern_luftaufnahme.png",
+    "alt": "Старый Берн в излучине реки Аре",
+    "credit": "Reaast",
+    "license": ""
+  },
+  "Претория": {
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Union_Buildings%2C_Pretoria.jpg/960px-Union_Buildings%2C_Pretoria.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/6/6e/Union_Buildings%2C_Pretoria.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Union_Buildings%2C_Pretoria.jpg",
+    "alt": "Правительственный комплекс Юнион-Билдингс в Претории",
+    "credit": "Derek Wolmarans",
+    "license": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  "Кейптаун": {
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Table_Mountain_and_City_Bowl_from_Signal_Hill_summit.jpg/960px-Table_Mountain_and_City_Bowl_from_Signal_Hill_summit.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/c/c4/Table_Mountain_and_City_Bowl_from_Signal_Hill_summit.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Table_Mountain_and_City_Bowl_from_Signal_Hill_summit.jpg",
+    "alt": "Кейптаун и Столовая гора",
+    "credit": "Daniel Case",
+    "license": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  "Блумфонтейн": {
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Bloemfontein_City_Hall.JPG/960px-Bloemfontein_City_Hall.JPG",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/1/1e/Bloemfontein_City_Hall.JPG",
+    "source": "https://commons.wikimedia.org/wiki/File:Bloemfontein_City_Hall.JPG",
+    "alt": "Ратуша Блумфонтейна",
+    "credit": "Monica Matli",
+    "license": "https://creativecommons.org/licenses/by-sa/3.0/"
+  },
+  "Амстердам": {
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/The_Singel_Canal%2C_Amsterdam_%2847973969006%29.jpg/960px-The_Singel_Canal%2C_Amsterdam_%2847973969006%29.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/e/ef/The_Singel_Canal%2C_Amsterdam_%2847973969006%29.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:The_Singel_Canal%2C_Amsterdam_%2847973969006%29.jpg",
+    "alt": "Канал Сингел в Амстердаме",
+    "credit": "Mustang Joe",
+    "license": ""
+  },
+  "Тхимпху": {
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Panoramic_view_Thimphu_1.jpg/960px-Panoramic_view_Thimphu_1.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/9/9b/Panoramic_view_Thimphu_1.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Panoramic_view_Thimphu_1.jpg",
+    "alt": "Панорама Тхимпху в горной долине",
+    "credit": "juandazeng",
+    "license": "https://creativecommons.org/licenses/by/2.0/"
+  },
+  "Ямусукро": {
+    "src": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Basilique_Notre-Dame_de_la_Paix_Yamoussoukro.jpg/960px-Basilique_Notre-Dame_de_la_Paix_Yamoussoukro.jpg",
+    "original": "https://upload.wikimedia.org/wikipedia/commons/6/64/Basilique_Notre-Dame_de_la_Paix_Yamoussoukro.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Basilique_Notre-Dame_de_la_Paix_Yamoussoukro.jpg",
+    "alt": "Базилика Нотр-Дам-де-ла-Пэ в Ямусукро",
+    "credit": "Jcaseru",
+    "license": "https://creativecommons.org/licenses/by-sa/4.0/"
+  }
+};
+let activeIndex = -1;
+let map = null;
+let hoverPopup = null;
+const markerGroups = [];
+const neighbours = new Map();
+const shell = document.querySelector('.app-shell');
+const mapElement = document.getElementById('map');
+let returnFocus;
+let overview = true;
+const els = {
+detailPanel: document.getElementById('detailPanel'),
+panelIndex: document.getElementById('panelIndex'),
+panelCountry: document.getElementById('panelCountry'),
+panelCapital: document.getElementById('panelCapital'),
+panelLead: document.getElementById('panelLead'),
+panelPhotos: document.getElementById('panelPhotos'),
+panelFact: document.getElementById('panelFact'),
+panelDetails: document.getElementById('panelDetails'),
+panelCoordsText: document.getElementById('panelCoordsText'),
+panelRegionText: document.getElementById('panelRegionText'),
+linkedCitiesWrap: document.getElementById('linkedCitiesWrap'),
+linkedChips: document.getElementById('linkedChips'),
+tourCounter: document.getElementById('tourCounter'),
+btnPrev: document.getElementById('btnPrev'),
+btnNext: document.getElementById('btnNext'),
+btnReset: document.getElementById('btnReset'),
+btnClosePanel: document.getElementById('btnClosePanel'),
+panelPrev: document.getElementById('panelPrev'),
+panelNext: document.getElementById('panelNext')
+};
+function formatCoords(coords) {
+const lat = Math.abs(coords[0]).toFixed(2) + '° ' + (coords[0] >= 0 ? 'N' : 'S');
+const lng = Math.abs(coords[1]).toFixed(2) + '° ' + (coords[1] >= 0 ? 'E' : 'W');
+return lat + ', ' + lng;
+}
+function toLngLat(coords) {
+return [coords[1], coords[0]];
+}
+function createPinElement(labelText, coords, onSelect) {
+const el = document.createElement('button');
+el.type = 'button';
+el.className = 'capital-pin';
+el.dataset.label = labelText;
+el.setAttribute('aria-label', labelText);
+el.innerHTML =
+      '<span class="capital-pin-halo"></span>' +
+      '<span class="capital-pin-disc"><span class="capital-pin-core"></span></span>';
+el.addEventListener('mouseenter', () => {
+if (!map || !hoverPopup || !matchMedia('(hover: hover)').matches) return;
+hoverPopup
+.setLngLat(toLngLat(coords))
+.setText(el.getAttribute('aria-label'))
+.addTo(map);
+});
+el.addEventListener('mouseleave', () => {
+if (hoverPopup) hoverPopup.remove();
+});
+el.addEventListener('click', (e) => {
+e.stopPropagation();
+hoverPopup?.remove();
+const nearby = neighbours.get(el);
+if (nearby) {
+  overview = false;
+  const bounds = new maplibregl.LngLatBounds();
+  nearby.forEach(({marker}) => bounds.extend(marker.getLngLat()));
+  map.fitBounds(bounds, { padding: 90, maxZoom: 6, duration: 550, linear: true });
+  return;
+}
+onSelect();
+});
+return el;
+}
+// A numbered pin zooms in until the nearby cities can be tapped separately.
+function separatePins() {
+  neighbours.clear();
+  const pins = markerGroups.flat();
+  const gap = (pins[0]?.el.offsetWidth || 44) + 2;
+  const groups = [];
+  for (const pin of pins) {
+    const point = map.project(pin.marker.getLngLat());
+    const group = groups.find(({x, y}) => Math.hypot(x - point.x, y - point.y) < gap);
+    pin.el.hidden = Boolean(group);
+    if (group) group.pins.push(pin);
+    else groups.push({ x: point.x, y: point.y, pins: [pin] });
+  }
+  for (const group of groups) {
+    const { el } = group.pins[0];
+    const count = group.pins.length;
+    if (count > 1) neighbours.set(el, group.pins);
+    el.classList.toggle('grouped', count > 1);
+    el.querySelector('.capital-pin-core').textContent = count > 1 ? count : '';
+    const names = group.pins.map(pin => pin.el.dataset.label).join(', ');
+    el.setAttribute('aria-label', count > 1 ? 'Приблизить города: ' + names : names);
+  }
+}
+function updateMarkerStates() {
+markerGroups.forEach((group, idx) => {
+const isActive = idx === activeIndex;
+group.forEach(({ marker, el }) => {
+el.classList.toggle('is-active', isActive);
+marker.getElement().style.zIndex = isActive ? '10' : '1';
+});
+});
+if (map && map.getLayer('sa-route-line')) {
+map.setPaintProperty('sa-route-line', 'line-opacity', activeIndex === 6 ? 0.85 : 0.35);
+map.setPaintProperty('sa-route-line', 'line-width', activeIndex === 6 ? 2 : 1.25);
+}
+}
+function flyCamera(coords, zoom, duration) {
+if (!map) return;
+map.resize();
+const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (prefersReduced) {
+map.jumpTo({ center: toLngLat(coords), zoom: zoom });
+} else {
+map.flyTo({
+center: toLngLat(coords),
+zoom: zoom,
+duration: duration || 1150,
+essential: true
+});
+}
+}
+function showOverview(duration = 0) {
+  if (!map) return;
+  map.resize();
+  const bounds = new maplibregl.LngLatBounds();
+  CAPITALS.forEach(item => (item.subCities || [item]).forEach(city =>
+    bounds.extend(toLngLat(city.coords))
+  ));
+  const floating = getComputedStyle(els.btnNext.parentElement).position === 'absolute';
+  const top = document.querySelector('.app-header').getBoundingClientRect().bottom;
+  const padding = floating ? {
+    top: Math.min(top + 24, mapElement.clientHeight * 0.26),
+    bottom: Math.min(98, mapElement.clientHeight * 0.3),
+    left: 78, right: 78
+  } : 28;
+  const camera = map.cameraForBounds(bounds, { padding, maxZoom: 1.8 });
+  if (!camera) return;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  map.easeTo({ ...camera, bearing: 0, pitch: 0, duration: reduced ? 0 : duration });
+}
+function renderPhotos(cities) {
+const photos = cities.map((city) => {
+const photo = PHOTOS[city.name];
+const figure = document.createElement('figure');
+figure.className = 'capital-photo';
+
+const image = document.createElement('img');
+image.alt = photo.alt;
+image.decoding = 'async';
+image.addEventListener('error', () => {
+if (photo.src !== photo.original && image.src === photo.src) {
+image.src = photo.original;
+} else {
+image.hidden = true;
+}
+});
+image.src = photo.src;
+
+const caption = document.createElement('figcaption');
+caption.append(photo.alt, document.createElement('br'));
+const source = document.createElement('a');
+source.href = photo.source;
+source.target = '_blank';
+source.rel = 'noopener';
+source.textContent = photo.credit;
+caption.append(source);
+if (photo.license) {
+const license = document.createElement('a');
+license.href = photo.license;
+license.target = '_blank';
+license.rel = 'noopener';
+license.textContent = photo.license.includes('by-sa') ? 'CC BY-SA' : 'CC BY';
+caption.append(' · ', license);
+}
+figure.append(image, caption);
+return figure;
+});
+els.panelPhotos.replaceChildren(...photos);
+}
+function selectCapital(index, focusCity) {
+const opening = activeIndex === -1;
+const fromChip = els.linkedChips.contains(document.activeElement);
+if (opening) returnFocus = document.activeElement;
+overview = false;
+const wrapped = (index + CAPITALS.length) % CAPITALS.length;
+activeIndex = wrapped;
+const item = CAPITALS[wrapped];
+els.panelIndex.textContent = String(wrapped + 1).padStart(2, '0') + ' / ' + CAPITALS.length;
+els.panelCountry.textContent = item.country;
+els.panelCapital.textContent = item.name;
+els.panelLead.textContent = item.lead;
+const cities = focusCity ? [focusCity] : (item.subCities || [item]);
+renderPhotos(cities);
+els.panelPhotos.parentElement.scrollTop = 0;
+els.panelFact.textContent = item.fact;
+els.panelDetails.textContent = item.details;
+const targetCoords = focusCity ? focusCity.coords : item.coords;
+els.panelCoordsText.textContent = formatCoords(targetCoords);
+els.panelRegionText.textContent = focusCity
+? focusCity.name + ' · ' + focusCity.role + ' ЮАР'
+: item.region;
+els.tourCounter.textContent = (wrapped + 1) + ' / ' + CAPITALS.length;
+if (item.subCities) {
+els.linkedCitiesWrap.hidden = false;
+els.linkedChips.innerHTML = '';
+item.subCities.forEach((city) => {
+const btn = document.createElement('button');
+btn.type = 'button';
+btn.className = 'city-chip';
+if (focusCity && focusCity.name === city.name) {
+btn.classList.add('active');
+}
+btn.innerHTML = '<span class="city-chip-dot"></span>' + city.name;
+btn.addEventListener('click', () => {
+selectCapital(wrapped, city);
+});
+els.linkedChips.appendChild(btn);
+});
+} else {
+els.linkedCitiesWrap.hidden = true;
+els.linkedChips.innerHTML = '';
+}
+shell.classList.add('has-panel');
+els.detailPanel.inert = false;
+els.detailPanel.classList.add('open');
+els.detailPanel.setAttribute('aria-hidden', 'false');
+if (opening) els.btnClosePanel.focus({preventScroll: true});
+if (fromChip) els.linkedChips.querySelector('.active')?.focus({preventScroll: true});
+updateMarkerStates();
+if (map && item.subCities && !focusCity) {
+  map.resize();
+  const bounds = new maplibregl.LngLatBounds();
+  item.subCities.forEach(city => bounds.extend(toLngLat(city.coords)));
+  map.fitBounds(bounds, { padding: {top: 36, right: 40, bottom: 88, left: 80}, maxZoom: item.zoom, duration: 900 });
+} else {
+  flyCamera(targetCoords, focusCity ? 6.5 : item.zoom, 900);
+}
+}
+function closePanel() {
+activeIndex = -1;
+shell.classList.remove('has-panel');
+if (els.detailPanel.contains(document.activeElement)) {
+  const target = returnFocus?.closest('.tour-btn') || els.btnNext;
+  target.focus({preventScroll: true});
+}
+els.detailPanel.classList.remove('open');
+els.detailPanel.inert = true;
+els.detailPanel.setAttribute('aria-hidden', 'true');
+els.tourCounter.textContent = '10 столиц';
+map?.resize();
+updateMarkerStates();
+}
+function resetView() {
+closePanel();
+overview = true;
+showOverview(700);
+}
+function initMap() {
+if (typeof maplibregl === 'undefined') return;
+map = new maplibregl.Map({
+container: 'map',
+style: {
+version: 8,
+sources: {
+'esri-imagery': {
+type: 'raster',
+tiles: [
+'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+],
+tileSize: 256,
+attribution: 'Спутниковые снимки © Esri, NASA, Maxar'
+}
+},
+layers: [
+{
+id: 'esri-imagery-layer',
+type: 'raster',
+source: 'esri-imagery',
+minzoom: 0,
+maxzoom: 18
+}
+]
+},
+center: [20, 15],
+zoom: 1.8,
+minZoom: -1,
+maxZoom: 12,
+attributionControl: false,
+dragRotate: false,
+pitchWithRotate: false
+});
+map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-left');
+for (const [selector, name] of [
+  ['.maplibregl-ctrl-zoom-in', 'Приблизить'],
+  ['.maplibregl-ctrl-zoom-out', 'Отдалить'],
+  ['.maplibregl-ctrl-attrib-button', 'Источники карты']
+]) {
+  const control = mapElement.querySelector(selector);
+  control.setAttribute('aria-label', name);
+  control.title = name;
+}
+map.touchZoomRotate.disableRotation();
+showOverview();
+map.on('movestart', event => { if (event.originalEvent) overview = false; });
+new ResizeObserver(() => {
+  map.resize();
+  if (overview) showOverview();
+  separatePins();
+}).observe(mapElement);
+hoverPopup = new maplibregl.Popup({
+closeButton: false,
+closeOnClick: false,
+offset: 14,
+anchor: 'bottom',
+className: 'capital-tooltip-popup'
+});
+map.on('load', () => {
+const saItem = CAPITALS[6];
+if (saItem && saItem.subCities) {
+map.addSource('sa-route', {
+type: 'geojson',
+data: {
+type: 'Feature',
+geometry: {
+type: 'LineString',
+coordinates: saItem.subCities.map((c) => toLngLat(c.coords))
+}
+}
+});
+map.addLayer({
+id: 'sa-route-line',
+type: 'line',
+source: 'sa-route',
+paint: {
+'line-color': '#f05a48',
+'line-width': 1.25,
+'line-opacity': 0.35,
+'line-dasharray': [3, 4]
+}
+});
+}
+});
+CAPITALS.forEach((item, idx) => {
+const group = [];
+if (item.subCities) {
+item.subCities.forEach((city) => {
+const el = createPinElement(city.name + ' (ЮАР)', city.coords, () => {
+selectCapital(idx, city);
+});
+const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+.setLngLat(toLngLat(city.coords))
+.addTo(map);
+group.push({ marker, el });
+});
+} else {
+const el = createPinElement(item.name + ' · ' + item.country, item.coords, () => {
+selectCapital(idx);
+});
+const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+.setLngLat(toLngLat(item.coords))
+.addTo(map);
+group.push({ marker, el });
+}
+markerGroups.push(group);
+});
+separatePins();
+map.on('zoomend', separatePins);
+}
+// Wire controls
+els.btnNext.addEventListener('click', () => {
+selectCapital(activeIndex === -1 ? 0 : activeIndex + 1);
+});
+els.btnPrev.addEventListener('click', () => {
+selectCapital(activeIndex === -1 ? CAPITALS.length - 1 : activeIndex - 1);
+});
+els.panelNext.addEventListener('click', () => {
+selectCapital(activeIndex + 1);
+});
+els.panelPrev.addEventListener('click', () => {
+selectCapital(activeIndex - 1);
+});
+els.btnClosePanel.addEventListener('click', closePanel);
+els.btnReset.addEventListener('click', resetView);
+document.addEventListener('keydown', (e) => {
+if (e.key === 'Escape' && activeIndex !== -1) {
+closePanel();
+} else if (e.key === 'ArrowRight') {
+selectCapital(activeIndex === -1 ? 0 : activeIndex + 1);
+} else if (e.key === 'ArrowLeft') {
+selectCapital(activeIndex === -1 ? CAPITALS.length - 1 : activeIndex - 1);
+}
+});
+initMap();
+})();
+  </script>
+</body>
+</html>
